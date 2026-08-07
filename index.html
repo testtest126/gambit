@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAMBIT — one signature, many minds</title>
+<style>
+  :root{
+    --bg:#0a0b0e; --panel:#111318; --panel-2:#161922; --line:#242833; --line-2:#333846;
+    --ink:#e7e9ee; --ink-2:#9aa0ad; --ink-3:#646b7a;
+    --green:#3ddc84; --green-dim:#1f6b45; --amber:#e6a53c; --red:#ff5c57; --red-dim:#5a2321;
+    --violet:#9b8cff; --blue:#4aa3ff; --brass:#c9922e;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Inter",system-ui,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:radial-gradient(1200px 700px at 70% -10%,#12151d 0%,var(--bg) 60%);
+    color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+    min-height:100vh;padding:20px}
+  .wrap{max-width:1060px;margin:0 auto}
+  /* header */
+  .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .brand h1{font-size:26px;letter-spacing:.32em;margin:0;font-weight:800;
+    background:linear-gradient(90deg,#fff,#c9cfdb);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand .sub{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);letter-spacing:.14em;margin-top:3px}
+  .stats{display:flex;gap:18px;align-items:center}
+  .stat{text-align:right}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--ink-3);text-transform:uppercase}
+  .stat .v{font-family:var(--mono);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+  .health{min-width:190px}
+  .bar{height:8px;background:#20242e;border-radius:99px;overflow:hidden;margin-top:6px;border:1px solid var(--line)}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#2bb56d);transition:width .35s,background .35s}
+  .hint{font-size:12.5px;color:var(--ink-2);border:1px dashed var(--line-2);border-radius:10px;
+    padding:9px 12px;margin:6px 0 16px;background:#0e1015}
+  .hint b{color:var(--ink)}
+  /* layout */
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .col-h{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--ink-3);
+    text-transform:uppercase;margin:0 2px 10px;display:flex;justify-content:space-between}
+  /* PR cards */
+  .queue{display:flex;flex-direction:column;gap:10px;min-height:60px}
+  .pr{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);
+    border-radius:12px;padding:12px 13px;position:relative;transition:transform .15s,border-color .2s,opacity .3s}
+  .pr:hover{border-color:var(--line-2)}
+  .pr .row1{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .pr .num{font-family:var(--mono);font-size:12px;color:var(--ink-3);font-weight:700}
+  .pr .title{font-size:14.5px;font-weight:650;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 7px;border-radius:6px;text-transform:uppercase}
+  .area-auth{color:#ffd0cd;background:#3a1e1d;border:1px solid #542a28}
+  .area-server{color:#cfe0ff;background:#1c2740;border:1px solid #2b3a5c}
+  .area-engine{color:#e6d9ff;background:#281f42;border:1px solid #3a2e5e}
+  .area-ui{color:#c9f6df;background:#123128;border:1px solid #1d5540}
+  .area-docs{color:#e9e6d8;background:#2b2a20;border:1px solid #45402c}
+  .badge{font-family:var(--mono);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .ci-green{color:var(--green)} .ci-green .dot{background:var(--green)}
+  .ci-pending{color:var(--amber)} .ci-pending .dot{background:var(--amber);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .lock{font-family:var(--mono);font-size:10.5px;font-weight:700}
+  .lock.no{color:var(--red)} .lock.rev{color:var(--amber)} .lock.ok{color:var(--green)}
+  .pr .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{font-family:var(--sans);font-size:12.5px;font-weight:650;border:1px solid var(--line-2);
+    background:#1a1e28;color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer;transition:.15s}
+  .btn:hover{background:#222836;border-color:#454c5e}
+  .btn.primary{background:var(--green-dim);border-color:#2c7d52;color:#dbffe9}
+  .btn.primary:hover{background:#26825485}
+  .btn.ghost{background:transparent;color:var(--ink-2)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  /* side panels */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:14px}
+  .ledger .rule{display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .ledger .rule:last-child{border-bottom:0}
+  .ledger .rule .n{font-family:var(--mono);color:var(--brass);font-weight:700;font-size:12px}
+  .ledger .rule .t{font-size:12.5px;color:var(--ink-2);line-height:1.45}
+  .ledger .empty{font-size:12.5px;color:var(--ink-3);font-style:italic}
+  .log{font-family:var(--mono);font-size:11.5px;line-height:1.6;max-height:260px;overflow:auto}
+  .log div{padding:1px 0;color:var(--ink-2)}
+  .log .ok{color:var(--green)} .log .bad{color:var(--red)} .log .rev{color:var(--amber)} .log .sys{color:var(--blue)}
+  .log .t{color:var(--ink-3)}
+  /* overlay */
+  .over{position:fixed;inset:0;background:rgba(6,7,10,.86);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+  .over.show{display:flex}
+  .card-end{background:linear-gradient(180deg,#14171f,#0d0f14);border:1px solid var(--line-2);border-radius:18px;
+    padding:30px 30px 26px;max-width:440px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .card-end h2{margin:.1em 0 .2em;font-size:26px;letter-spacing:.02em}
+  .card-end .big{font-family:var(--mono);font-size:44px;font-weight:800;margin:10px 0}
+  .card-end p{color:var(--ink-2);font-size:14px;line-height:1.55;margin:.4em 0}
+  .win h2{color:var(--green)} .lose h2{color:var(--red)}
+  .rank{font-family:var(--mono);color:var(--brass);letter-spacing:.1em}
+  footer{margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--ink-3);text-align:center;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <h1>♔ GAMBIT</h1>
+      <div class="sub">one signature · many minds · drain the queue</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">tick</div><div class="v" id="tick" style="color:var(--ink-2)">0</div></div>
+      <div class="stat"><div class="k">incidents</div><div class="v" id="inc" style="color:var(--amber)">0</div></div>
+      <div class="stat health"><div class="k">main stability</div><div class="v" id="hp">100%</div>
+        <div class="bar"><i id="hpbar" style="width:100%"></i></div></div>
+    </div>
+  </div>
+
+  <div class="hint">You are the <b>Orchestrator</b> — the only session that can land code on <b>main</b>. Merge every PR to <b>SHIP</b>.
+    But a bad merge ships a bug: it <b>cracks main</b> and <b>writes a rule</b> you'll wish you'd known. Read the signals —
+    <b>CI</b>, the <b>🔒 review lock</b>, the <b>area</b> chips — and deduce the safe order. You can afford a few mistakes. Not many.</div>
+
+  <div class="toolbar">
+    <button class="btn" id="reverify">↻ Re-verify main @ HEAD</button>
+    <span style="font-size:12px;color:var(--ink-3)">re-runs CI on pending PRs · clears same-area conflict risk · costs a tick</span>
+    <button class="btn ghost" id="restart" style="margin-left:auto">⟲ restart</button>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="col-h"><span>merge queue</span><span id="qcount">0 open</span></div>
+      <div class="queue" id="queue"></div>
+    </div>
+    <div>
+      <div class="col-h"><span>the ledger — rules you wrote</span></div>
+      <div class="panel ledger" id="ledger"><div class="empty">Empty. None of these rules were designed. Each is paid for.</div></div>
+      <div class="col-h"><span>event log</span></div>
+      <div class="panel log" id="log"></div>
+    </div>
+  </div>
+  <footer>♟ built from “How the Legends Talked” — a game about a mind that can’t trust its own memory</footer>
+</div>
+
+<div class="over" id="over"><div class="card-end" id="endcard"></div></div>
+
+<script>
+const AREA_LABEL={auth:'auth',server:'server',engine:'engine',ui:'ui',docs:'docs'};
+const RULES={
+  ci:{n:'04',t:'Green at the head is not green at the merge — never land a red or pending check.'},
+  review:{n:'03',t:'Security diffs wait for “APPROVE @ &lt;sha&gt;”. Silence is never consent.'},
+  conflict:{n:'04',t:'Two changes touching the same area? Re-verify between them — green + green can equal broken.'},
+  dup:{n:'05',t:'Dedupe before you ship. Two minds, one feature, is still one feature.'},
+};
+function freshQueue(){return [
+  {id:41,title:'Board theme tiles',area:'ui',ci:'green',security:false},
+  {id:42,title:'Postgres rate limiter',area:'server',ci:'pending',security:false},
+  {id:43,title:'Fix sign-in token refresh',area:'auth',ci:'green',security:true,reviewed:false},
+  {id:44,title:'Tapered eval: bishop pair',area:'engine',ci:'green',security:false},
+  {id:45,title:'Onboarding welcome banner',area:'ui',ci:'green',security:false,dup:'banner'},
+  {id:46,title:'Add welcome banner to home',area:'ui',ci:'green',security:false,dup:'banner'},
+  {id:47,title:'Docs: the fleet playbooks',area:'docs',ci:'green',security:false},
+];}
+let S;
+function init(){
+  S={main:100,tick:0,inc:0,merged:0,lastArea:null,reverified:false,rules:[],log:[],queue:freshQueue(),dupDone:{},over:false};
+  logLine('sys','♔ Orchestrator online. 7 pull requests in the queue. Land them all.');
+  render();
+}
+function logLine(cls,msg){S.log.unshift({cls,msg,t:S.tick}); }
+function incident(key,pr){
+  S.inc++; S.main=Math.max(0,S.main-25);
+  if(!S.rules.includes(key)) S.rules.push(key);
+  const map={
+    ci:`✗ #${pr.id} merged on a ${pr.ci} check — main won't compile. Hotfix scramble. (−25)`,
+    review:`✗ #${pr.id} merged before security review finished. Caught, but the gate exists for a reason. (−25)`,
+    conflict:`✗ #${pr.id} + the last ${pr.area} PR were green apart, broken together. (−25)`,
+    dup:`✗ #${pr.id} duplicated a feature already shipped this run — same thing, twice. (−25)`,
+  };
+  logLine('bad',map[key]);
+}
+function tickAdvance(){
+  S.tick++;
+  // resolve any pending security reviews requested on a prior tick
+  S.queue.forEach(pr=>{
+    if(pr.reviewPending && S.tick>=pr.reviewAt){
+      pr.reviewPending=false; pr.reviewed=true;
+      logLine('rev',`♖ Root Agent → APPROVE @ ${sha()} on #${pr.id}. The gate is open.`);
+    }
+  });
+}
+function sha(){return Math.random().toString(16).slice(2,9);}
+function mergePR(id){
+  if(S.over)return;
+  const i=S.queue.findIndex(p=>p.id===id); if(i<0)return; const pr=S.queue[i];
+  let key=null;
+  if(pr.ci!=='green') key='ci';
+  else if(pr.security && !pr.reviewed) key='review';
+  else if(pr.dup && S.dupDone[pr.dup]) key='dup';
+  else if(S.lastArea===pr.area && !S.reverified) key='conflict';
+  if(key) incident(key,pr);
+  else logLine('ok',`✓ #${pr.id} “${pr.title}” merged to main @ ${sha()}. One signature.`);
+  if(pr.dup) S.dupDone[pr.dup]=true;
+  S.lastArea=pr.area; S.reverified=false;
+  S.queue.splice(i,1); S.merged++;
+  tickAdvance();
+  if(S.main<=0){ end(false); return; }
+  if(S.queue.length===0){ end(true); return; }
+  render();
+}
+function reverify(){
+  if(S.over)return;
+  S.reverified=true;
+  let fixed=0; S.queue.forEach(pr=>{ if(pr.ci!=='green'){pr.ci='green';fixed++;} });
+  logLine('sys',`↻ Re-verified main @ HEAD.${fixed?` ${fixed} pending check(s) re-run → green.`:''} Conflict risk cleared for the next merge.`);
+  tickAdvance(); render();
+}
+function requestReview(id){
+  if(S.over)return;
+  const pr=S.queue.find(p=>p.id===id); if(!pr||pr.reviewed||pr.reviewPending)return;
+  pr.reviewPending=true; pr.reviewAt=S.tick+2;
+  logLine('rev',`… Requested security review on #${pr.id}. Do other work — the Root Agent signs when it's read.`);
+  tickAdvance(); render();
+}
+function closePR(id){
+  if(S.over)return;
+  const i=S.queue.findIndex(p=>p.id===id); if(i<0)return; const pr=S.queue[i];
+  logLine('sys',`⊘ Closed #${pr.id} “${pr.title}” — declined, no merge. (dedupe / wontfix)`);
+  S.queue.splice(i,1);
+  tickAdvance();
+  if(S.queue.length===0){ end(true); return; }
+  render();
+}
+function ciBadge(pr){
+  return pr.ci==='green'
+    ? `<span class="badge ci-green"><span class="dot"></span>CI green</span>`
+    : `<span class="badge ci-pending"><span class="dot"></span>CI ${pr.ci}</span>`;
+}
+function lockBadge(pr){
+  if(!pr.security) return '';
+  if(pr.reviewed) return `<span class="lock ok">🔓 approved</span>`;
+  if(pr.reviewPending) return `<span class="lock rev">🔒 reviewing…</span>`;
+  return `<span class="lock no">🔒 unreviewed</span>`;
+}
+function render(){
+  document.getElementById('tick').textContent=S.tick;
+  document.getElementById('inc').textContent=S.inc;
+  document.getElementById('hp').textContent=S.main+'%';
+  const bar=document.getElementById('hpbar'); bar.style.width=S.main+'%';
+  bar.style.background = S.main>60?'linear-gradient(90deg,var(--green),#2bb56d)'
+    : S.main>30?'linear-gradient(90deg,var(--amber),#c98a2a)':'linear-gradient(90deg,var(--red),#c0392b)';
+  document.getElementById('qcount').textContent=S.queue.length+' open';
+  // queue
+  const q=document.getElementById('queue');
+  q.innerHTML = S.queue.map(pr=>{
+    const canReview = pr.security && !pr.reviewed && !pr.reviewPending;
+    return `<div class="pr">
+      <div class="row1">
+        <span class="num">#${pr.id}</span>
+        <span class="title">${pr.title}</span>
+        <span class="chip area-${pr.area}">${AREA_LABEL[pr.area]}</span>
+      </div>
+      <div class="row2">
+        ${ciBadge(pr)} ${lockBadge(pr)}
+        <span style="flex:1"></span>
+        <button class="btn ghost" onclick="closePR(${pr.id})" title="close without merging">✕ close</button>
+        ${canReview?`<button class="btn" onclick="requestReview(${pr.id})">Request review</button>`:''}
+        <button class="btn primary" onclick="mergePR(${pr.id})">Merge ▸</button>
+      </div>
+    </div>`;
+  }).join('') || `<div style="color:var(--ink-3);font-size:13px;padding:10px">Queue empty.</div>`;
+  // ledger
+  const L=document.getElementById('ledger');
+  if(S.rules.length===0){ L.innerHTML=`<div class="empty">Empty. None of these rules were designed. Each is paid for.</div>`; }
+  else { L.innerHTML=S.rules.map(k=>`<div class="rule"><span class="n">${RULES[k].n}</span><span class="t">${RULES[k].t}</span></div>`).join(''); }
+  // log
+  document.getElementById('log').innerHTML=S.log.slice(0,40).map(e=>`<div class="${e.cls}"><span class="t">t${e.t} </span>${e.msg}</div>`).join('');
+}
+function end(win){
+  S.over=true; render();
+  const el=document.getElementById('endcard');
+  const bonus = (win && S.inc===0 && S.merged>=4)?50:0;
+  const score = win ? S.main + S.merged*8 + bonus : 0;
+  let rank='—';
+  if(win){
+    if(S.merged<4) rank='HOLLOW SHIP · you closed too much';
+    else rank = S.inc===0?'FLAWLESS · ONE SIGNATURE' : S.inc===1?'SHIPPED · clean hands' : S.inc<=3?'SHIPPED · scarred but standing':'SHIPPED · barely';
+  }
+  el.parentElement.className='over show';
+  el.className='card-end '+(win?'win':'lose');
+  el.innerHTML = win
+    ? `<h2>◍ SHIPPED</h2><div class="big" style="color:var(--green)">${score}</div>
+       <p class="rank">${rank}</p>
+       <p>Shipped <b style="color:var(--ink)">${S.merged}/7</b>. ${S.inc} incident${S.inc===1?'':'s'}, ${S.rules.length} rule${S.rules.length===1?'':'s'} written.
+       Main held at <b style="color:var(--ink)">${S.main}%</b>${bonus?` &nbsp;+${bonus} one-signature bonus`:''}.</p>
+       <p style="color:var(--ink-3);font-size:12.5px">The chess app is built. The queue is drained. The rules are written down.</p>
+       <button class="btn primary" style="margin-top:12px" onclick="init();document.getElementById('over').className='over'">Play again</button>`
+    : `<h2>✗ BUILD BROKEN</h2><div class="big" style="color:var(--red)">main @ 0%</div>
+       <p>Too many bad merges crossed in flight. Main won't compile and there's no one left to hotfix it.</p>
+       <p style="color:var(--ink-3);font-size:12.5px">You wrote ${S.rules.length} rule${S.rules.length===1?'':'s'} the hard way. Next run, read them first.</p>
+       <button class="btn primary" style="margin-top:12px" onclick="init();document.getElementById('over').className='over'">Try again</button>`;
+}
+document.getElementById('reverify').onclick=reverify;
+document.getElementById('restart').onclick=()=>{document.getElementById('over').className='over';init();};
+init();
+</script>
+</body>
+</html>
